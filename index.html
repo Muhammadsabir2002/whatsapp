@@ -1,0 +1,613 @@
+ <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WhatsApp Web</title>
+<link rel="stylesheet" href="style.css">
+<link href="https://fonts.googleapis.com/css2?family=Segoe+UI:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="top-bar"></div>
+  <div class="main">
+
+    <aside class="sidebar" id="sidebar">
+      <div class="sb-header">
+        <img src="https://picsum.photos/seed/myavatar/80/80" alt="Me">
+        <div class="sb-actions">
+          <button title="Communities"><i class="fa-solid fa-users"></i><span class="notif-dot"></span></button>
+          <button title="Status"><i class="fa-solid fa-circle-half-stroke"></i></button>
+          <button title="New chat" onclick="showToast('New chat feature')"><i class="fa-solid fa-message"></i></button>
+          <button title="Menu" id="menuBtn"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+        </div>
+      </div>
+
+      <div class="search-area">
+        <div class="search-box">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="text" placeholder="Search or start new chat" id="searchInput" oninput="filterChats()">
+        </div>
+        <button class="filter-btn" title="Unread chats" id="filterBtn" onclick="toggleFilter()"><i class="fa-solid fa-bars-filter"></i></button>
+      </div>
+
+      <div class="sb-tabs">
+        <button class="active" onclick="switchTab(this,'all')">All</button>
+        <button onclick="switchTab(this,'unread')">Unread<span class="badge" id="unreadTotal">3</span></button>
+        <button onclick="switchTab(this,'groups')">Groups</button>
+      </div>
+
+      <div class="chat-list" id="chatList"></div>
+    </aside>
+
+    <section class="chat-panel" id="chatPanel">
+      <div class="empty-state" id="emptyState">
+        <div class="wa-icon"><i class="fa-brands fa-whatsapp"></i></div>
+        <h2>WhatsApp Web</h2>
+        <p>Send and receive messages without keeping your phone online.<br>Use WhatsApp on up to 4 linked devices and 1 phone at the same time.</p>
+        <div class="lock-hint"><i class="fa-solid fa-lock"></i> End-to-end encrypted</div>
+      </div>
+
+      <div id="chatView" style="display:none;flex-direction:column;flex:1;min-height:0">
+        <div class="ch-header">
+          <button class="back-btn" onclick="goBack()"><i class="fa-solid fa-arrow-left"></i></button>
+          <img id="chAvatar" src="" alt="">
+          <div class="c-info">
+            <div class="c-name" id="chName"></div>
+            <div class="c-status" id="chStatus"></div>
+          </div>
+          <div class="ch-actions">
+            <button title="Video call" onclick="showToast('Starting video call...')"><i class="fa-solid fa-video"></i></button>
+            <button title="Search in chat"><i class="fa-solid fa-magnifying-glass"></i></button>
+            <button title="More" onclick="showToast('Chat options')"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+          </div>
+        </div>
+
+        <div class="messages" id="messagesArea">
+          <div class="typing" id="typingInd">
+            <div class="bubble"><div class="typing-dots"><span></span><span></span><span></span></div></div>
+          </div>
+        </div>
+
+        <div class="input-area">
+          <button class="ia-btn" id="emojiBtn" onclick="toggleEmoji()"><i class="fa-regular fa-face-smile"></i></button>
+          <button class="ia-btn" onclick="showToast('Attach file')"><i class="fa-solid fa-paperclip"></i></button>
+          <div class="input-wrap">
+            <textarea id="msgInput" rows="1" placeholder="Type a message" oninput="autoGrow(this);checkSendBtn()" onkeydown="handleKey(event)"></textarea>
+          </div>
+          <button class="send-btn" id="sendBtn" onclick="sendMessage()"><i class="fa-solid fa-microphone"></i></button>
+
+          <div class="emoji-picker" id="emojiPicker">
+            <div class="ep-search"><input type="text" placeholder="Search emoji" oninput="filterEmoji(this.value)"></div>
+            <div class="ep-grid" id="emojiGrid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="ctx-menu" id="ctxMenu">
+  <button onclick="ctxAction('reply')"><i class="fa-solid fa-reply"></i>Reply</button>
+  <button onclick="ctxAction('react')"><i class="fa-regular fa-face-smile"></i>React</button>
+  <button onclick="ctxAction('forward')"><i class="fa-solid fa-share"></i>Forward</button>
+  <button onclick="ctxAction('star')"><i class="fa-regular fa-star"></i>Star</button>
+  <button onclick="ctxAction('copy')"><i class="fa-regular fa-copy"></i>Copy</button>
+  <div class="divider"></div>
+  <button onclick="ctxAction('delete')" style="color:var(--wa-green)"><i class="fa-solid fa-trash" style="color:var(--wa-green)"></i>Delete</button>
+</div>
+
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <button class="close-lb"><i class="fa-solid fa-xmark"></i></button>
+  <img id="lbImg" src="" alt="">
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const contacts = [
+  {
+    id:1, name:"Haneef bhai", avatar:"https://picsum.photos/seed/priya22/100/100", online:true, pinned:true, group:false,
+    lastMsg:"Tum kal party me aa rahe ho?", time:"11:42 AM", unread:2,
+    messages:[
+      {type:'date',text:'Today'},
+      {type:'in',text:'Hey! Kya haal hai?',time:'10:15 AM'},
+      {type:'out',text:'Sab badhiya yaar, tu bata?',time:'10:18 AM',ticks:'done'},
+      {type:'in',text:'Main bhi theek hun. Listen, kal Meri birthday party hai ghar pe.',time:'10:20 AM'},
+      {type:'in',text:'8 baje aana. Sare friends bulaye hain',time:'10:20 AM'},
+      {type:'out',text:'Haan bilkul! Kya bring karun?',time:'10:25 AM',ticks:'done'},
+      {type:'in',text:'Kuch mat lao bas apni charming smile leke aana 😄',time:'10:27 AM'},
+      {type:'out',text:'Haha okay done!',time:'10:30 AM',ticks:'done'},
+      {type:'in',text:'Tum kal party me aa rahe ho?',time:'11:42 AM'},
+    ]
+  },
+  {
+    id:2, name:"Naaz group", avatar:"https://picsum.photos/seed/family99/100/100", online:false, pinned:true, group:true,
+    lastMsg:"Mummy: Dinner ready hai", time:"10:30 AM", unread:0,
+    messages:[
+      {type:'date',text:'Today'},
+      {type:'in',text:'Papa: Aaj market jaana hai kisi ko?',time:'9:00 AM',sender:'Papa'},
+      {type:'out',text:'Main 5 baje ja sakta hun',time:'9:05 AM',ticks:'read'},
+      {type:'in',text:'Mummy: Ghee aur atta le aana',time:'9:10 AM',sender:'Mummy'},
+      {type:'in',text:'Rahul: Bhai mujhe headphones mil sakte hain?',time:'9:30 AM',sender:'Rahul'},
+      {type:'out',text:'Kaunse chahiye? Budget bata',time:'9:35 AM',ticks:'read'},
+      {type:'in',text:'Rahul: 2k ke under',time:'9:36 AM',sender:'Rahul'},
+      {type:'out',text:'Okay dekh lunga',time:'9:40 AM',ticks:'done'},
+      {type:'in',text:'Mummy: Dinner ready hai',time:'10:30 AM',sender:'Mummy'},
+    ]
+  },
+  {
+    id:3, name:"sir Aliyan", avatar:"https://picsum.photos/seed/rahul44/100/100", online:true, pinned:false, group:false,
+    lastMsg:"Bhai code push kar diya check kar", time:"9:15 AM", unread:1,
+    messages:[
+      {type:'date',text:'Today'},
+      {type:'in',text:'Bhai wo bug fix ho gaya',time:'8:30 AM'},
+      {type:'out',text:'Kaunsa wala? Login wala?',time:'8:32 AM',ticks:'read'},
+      {type:'in',text:'Nahi nahi, payment gateway wala',time:'8:33 AM'},
+      {type:'in',text:'Timeout issue tha, retry logic add kiya',time:'8:33 AM'},
+      {type:'out',text:'Accha nice! Testing kar li?',time:'8:40 AM',ticks:'read'},
+      {type:'img',src:'https://picsum.photos/seed/code88/400/250',time:'9:10 AM',out:true,ticks:'done'},
+      {type:'in',text:'Bhai code push kar diya check kar',time:'9:15 AM'},
+    ]
+  },
+  {
+    id:4, name:"jaan", avatar:"https://picsum.photos/seed/anita55/100/100", online:false, pinned:false, group:false,
+    lastMsg:"Meeting notes share kar di hain", time:"Yesterday", unread:0,
+    messages:[
+      {type:'date',text:'Yesterday'},
+      {type:'in',text:'Hi, kal ka meeting ka summary bana diya hai',time:'6:00 PM'},
+      {type:'out',text:'Great! Share kar do',time:'6:05 PM',ticks:'read'},
+      {type:'in',text:'Meeting notes share kar di hain',time:'6:10 PM'},
+      {type:'out',text:'Thanks Anita!',time:'6:12 PM',ticks:'read'},
+    ]
+  },
+  {
+    id:5, name:"Smit Friends", avatar:"https://picsum.photos/seed/college77/100/100", online:false, pinned:false, group:true,
+    lastMsg:"Vikram: Reunion plan karte hain!", time:"Yesterday", unread:0,
+    messages:[
+      {type:'date',text:'Yesterday'},
+      {type:'in',text:'Suresh: Yaar kitne saal ho gaye college se',time:'3:00 PM',sender:'Suresh'},
+      {type:'in',text:'Meena: 5 years! Time fly karta hai',time:'3:05 PM',sender:'Meena'},
+      {type:'out',text:'Haan yaar, reunion karte hain',time:'3:10 PM',ticks:'read'},
+      {type:'in',text:'Vikram: Reunion plan karte hain!',time:'3:15 PM',sender:'Vikram'},
+    ]
+  },
+  {
+    id:6, name:"Dr. sami", avatar:"https://picsum.photos/seed/doctor33/100/100", online:false, pinned:false, group:false,
+    lastMsg:"Aapka report normal hai", time:"Monday", unread:0,
+    messages:[
+      {type:'date',text:'Monday'},
+      {type:'out',text:'Doctor sahab, mera report aa gaya hai',time:'11:00 AM',ticks:'read'},
+      {type:'in',text:'Haan bhejiye main dekh leta hun',time:'11:30 AM'},
+      {type:'in',text:'Aapka report normal hai',time:'12:00 PM'},
+      {type:'in',text:'Bas thoda vitamin D low hai, supplements le lo',time:'12:01 PM'},
+      {type:'out',text:'Thank you doctor!',time:'12:05 PM',ticks:'read'},
+    ]
+  },
+  {
+    id:7, name:"Elum", avatar:"https://picsum.photos/seed/neha66/100/100", online:true, pinned:false, group:false,
+    lastMsg:"Voice message", time:"Monday", unread:0, voice:true,
+    messages:[
+      {type:'date',text:'Monday'},
+      {type:'in',text:'Hey! Long time no see',time:'2:00 PM'},
+      {type:'out',text:'Haan yaar! Kahaan ho tum?',time:'2:10 PM',ticks:'read'},
+      {type:'voice',out:false,time:'2:15 PM',duration:'0:23'},
+      {type:'out',text:'Haha that\'s amazing! Meet up karte hain soon',time:'2:20 PM',ticks:'read'},
+    ]
+  },
+  {
+    id:8, name:"Taimoor", avatar:"https://picsum.photos/seed/tech88/100/100", online:false, pinned:false, group:true,
+    lastMsg:"Admin: React 19 released!", time:"Sunday", unread:0,
+    messages:[
+      {type:'date',text:'Sunday'},
+      {type:'in',text:'Admin: React 19 released with new compiler!',time:'10:00 AM',sender:'Admin'},
+      {type:'in',text:'User2: Server components are game changer',time:'10:15 AM',sender:'User2'},
+      {type:'out',text:'Looking forward to try it',time:'10:20 AM',ticks:'read'},
+    ]
+  }
+];
+
+const emojis = ['😀','😃','😄','😁','😆','😅','🤣','😂','🙂','😊','😇','🥰','😍','🤩','😘','😗','😚','😙','🥲','😋','😛','😜','🤪','😝','🤑','🤗','🤭','🤫','🤔','🫡','🤐','🤨','😐','😑','😶','🫥','😏','😒','🙄','😬','🤥','😌','😔','😪','🤤','😴','😷','🤒','🤕','🤢','🤮','🥵','🥶','🥴','😵','🤯','🤠','🥳','🥸','😎','🤓','🧐','😕','🫤','😟','🙁','😮','😯','😲','😳','🥺','🥹','😦','😧','😨','😰','😥','😢','😭','😱','😖','😣','😞','😓','😩','😫','🥱','😤','😡','😠','🤬','😈','👿','💀','☠️','💩','🤡','👹','👺','👻','👽','👾','🤖','😺','😸','😹','😻','😼','😽','🙀','😿','😾','🙈','🙉','🙊','💋','💌','💘','💝','💖','💗','💓','💞','💕','💟','❣️','💔','❤️','🧡','💛','💚','💙','💜','🤎','🖤','🤍','💯','💢','💥','💫','💦','💨','🕳️','💣','💬','👋','🤚','🖐️','✋','🖖','🫱','🫲','🫳','🫴','👌','🤌','🤏','✌️','🤞','🫰','🤟','🤘','🤙','👈','👉','👆','🖕','👇','☝️','🫵','👍','👎','✊','👊','🤛','🤜','👏','🙌','🫶','👐','🤲','🤝','🙏','✍️','💅','🤳','💪','🦾','🦿','🦵','🦶','👂','🦻','👃','🧠','🫀','🫁','🦷','🦴','👀','👁️','👅','👄','🫦','👶','🧒','👦','👧','🧑','👱','👨','🧔','👩','🧓','👴','👵','🙍','🙎','🙅','🙆','💁','🙋','🧏','🤦','🤷','👮','🕵️','💂','🥷','👷','🫅','🤴','👸','👳','👲','🧕','🤵','👰','🤰','🫃','🫄','🤱','👼','🎄','🎅','🤶','🦸','🦹','🧙','🧚','🧛','🧜','🧝','🧞','🧟','🧌','💆','💇','🚶','🧍','🧎','🏃','💃','🕺','🕴️','👯','🧖','🧗','🤸','⛹️','🏋️','🚴','🚵','🤼','🤽','🤾','🤺','⛷️','🏂','🏌️','🏇','🏊','🤹','🧘','🛀'];
+
+const replyPhrases = [
+  "Haan bilkul!","Okay done 👍","Achha theek hai","Haha nice one 😂",
+  "Let me check","Sure, no problem","Batao kya chahiye?","Main abhi busy hun, baad me baat karte hain",
+  "Wow that's great!","Sach me? 😮","Haan haan milte hain","Koi baat nahi",
+  "Done! ✅","Chalo phir kal milte hain","Yeh kaunsa hai?","Bhai yaar!",
+  "Okay bhai","Accha suno...","Haan sahi keh rahe ho","Thik hai samajh gaya"
+];
+
+let activeChat = null;
+let currentTab = 'all';
+let filterUnread = false;
+let ctxTarget = null;
+
+function renderChatList(filter='') {
+  const list = document.getElementById('chatList');
+  list.innerHTML = '';
+  let filtered = contacts.filter(c => {
+    const matchSearch = c.name.toLowerCase().includes(filter.toLowerCase());
+    const matchTab = currentTab === 'all' || (currentTab === 'unread' && c.unread > 0) || (currentTab === 'groups' && c.group);
+    const matchFilter = !filterUnread || c.unread > 0;
+    return matchSearch && matchTab && matchFilter;
+  });
+
+  filtered.forEach(c => {
+    const item = document.createElement('div');
+    item.className = 'chat-item' + (activeChat && activeChat.id === c.id ? ' active' : '');
+    item.onclick = () => openChat(c);
+
+    const ticksHTML = c.messages.length && c.messages[c.messages.length-1].out
+      ? `<i class="fa-solid fa-check-double ticks"></i>` : '';
+    const pinnedHTML = c.pinned ? `<i class="fa-solid fa-thumbtack pinned-icon"></i>` : '';
+    const unreadHTML = c.unread > 0 ? `<span class="unread-badge">${c.unread}</span>` : '';
+    const onlineHTML = c.online ? `<span class="online-dot"></span>` : '';
+    const voiceTag = c.voice ? '<i class="fa-solid fa-microphone" style="font-size:12px"></i>' : '';
+
+    item.innerHTML = `
+      <div class="avatar-wrap">
+        <img src="${c.avatar}" alt="${c.name}">
+        ${onlineHTML}
+      </div>
+      <div class="chat-info">
+        <div class="top-row">
+          <span class="name">${c.name}</span>
+          <span class="time ${c.unread > 0 ? 'unread' : ''}">${c.time}</span>
+        </div>
+        <div class="bottom-row">
+          <span class="last-msg">${ticksHTML}${voiceTag} ${c.lastMsg}</span>
+          ${pinnedHTML}${unreadHTML}
+        </div>
+      </div>
+    `;
+    list.appendChild(item);
+  });
+}
+
+function openChat(contact) {
+  activeChat = contact;
+  contact.unread = 0;
+  updateUnreadTotal();
+
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('chatView').style.display = 'flex';
+  document.getElementById('chAvatar').src = contact.avatar;
+  document.getElementById('chName').textContent = contact.name;
+
+  const statusEl = document.getElementById('chStatus');
+  if (contact.online) {
+    statusEl.textContent = 'online';
+    statusEl.className = 'c-status online';
+  } else if (contact.group) {
+    const members = contact.messages.filter(m => m.sender).map(m => m.sender);
+    const unique = [...new Set(members)];
+    statusEl.textContent = unique.join(', ');
+    statusEl.className = 'c-status';
+  } else {
+    statusEl.textContent = 'last seen today at 9:30 AM';
+    statusEl.className = 'c-status';
+  }
+
+  renderMessages();
+  renderChatList();
+
+  if (window.innerWidth <= 768) {
+    document.getElementById('sidebar').classList.add('hidden');
+    document.getElementById('chatPanel').classList.add('active');
+  }
+}
+
+function renderMessages() {
+  const area = document.getElementById('messagesArea');
+  const typing = document.getElementById('typingInd');
+  area.innerHTML = '';
+  area.appendChild(typing);
+
+  if (!activeChat) return;
+
+  activeChat.messages.forEach((m, idx) => {
+    if (m.type === 'date') {
+      const sep = document.createElement('div');
+      sep.className = 'date-sep';
+      sep.innerHTML = `<span>${m.text}</span>`;
+      area.appendChild(sep);
+      return;
+    }
+
+    const div = document.createElement('div');
+    const isOut = m.out || m.type === 'out';
+    div.className = `msg ${isOut ? 'out' : 'in'}`;
+    div.dataset.idx = idx;
+
+    let bubbleContent = '';
+
+    if (m.type === 'img') {
+      bubbleContent = `<img class="msg-img" src="${m.src}" alt="photo" onclick="openLightbox('${m.src}')">`;
+      if (m.text) bubbleContent += `<div class="txt">${m.text}</div>`;
+    } else if (m.type === 'voice') {
+      const bars = Array.from({length:30}, () => {
+        const h = Math.random() * 20 + 4;
+        return `<div class="bar" style="height:${h}px"></div>`;
+      }).join('');
+      bubbleContent = `<div class="voice-msg"><button class="play-btn" onclick="event.stopPropagation();playVoice(this)"><i class="fa-solid fa-play"></i></button><div class="voice-wave">${bars}</div><span class="voice-dur">${m.duration}</span></div>`;
+    } else {
+      let senderLine = '';
+      if (m.sender && activeChat.group) {
+        senderLine = `<div style="font-size:12.5px;font-weight:500;color:${stringToColor(m.sender)};margin-bottom:2px">${m.sender}</div>`;
+      }
+      bubbleContent = `${senderLine}<div class="txt">${linkify(m.text)}</div>`;
+    }
+
+    const ticks = m.ticks === 'read'
+      ? `<i class="fa-solid fa-check-double ticks" style="color:#53bdeb"></i>`
+      : m.ticks === 'done'
+        ? `<i class="fa-solid fa-check-double ticks"></i>`
+        : m.ticks === 'pending'
+          ? `<i class="fa-solid fa-check ticks pending"></i>`
+          : '';
+
+    div.innerHTML = `<div class="bubble">${bubbleContent}<div class="meta"><span class="mtime">${m.time}</span>${ticks}</div></div>`;
+
+    div.oncontextmenu = (e) => { e.preventDefault(); showCtx(e, idx); };
+    div.ondblclick = () => { showToast('Message starred'); };
+    area.appendChild(div);
+  });
+
+  requestAnimationFrame(() => { area.scrollTop = area.scrollHeight; });
+}
+
+function linkify(text) {
+  return text.replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank">$1</a>');
+}
+
+function stringToColor(str) {
+  const colors = ['#ff6b6b','#ffa94d','#ffd43b','#69db7c','#38d9a9','#4dabf7','#748ffc','#da77f2','#f783ac','#e599f7'];
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
+  return colors[Math.abs(hash) % colors.length];
+}
+
+function sendMessage() {
+  const input = document.getElementById('msgInput');
+  const text = input.value.trim();
+  if (!text || !activeChat) return;
+
+  const now = new Date();
+  const timeStr = now.toLocaleTimeString('en-US', {hour:'numeric',minute:'2-digit',hour12:true});
+
+  activeChat.messages.push({type:'out',text,time:timeStr,ticks:'pending',out:true});
+  activeChat.lastMsg = text;
+  activeChat.time = timeStr;
+
+  input.value = '';
+  autoGrow(input);
+  checkSendBtn();
+  renderMessages();
+  renderChatList();
+
+  setTimeout(() => {
+    const msgs = activeChat.messages;
+    if (msgs[msgs.length-1].ticks === 'pending') {
+      msgs[msgs.length-1].ticks = 'done';
+      renderMessages();
+    }
+  }, 500);
+
+  if (activeChat.online) {
+    setTimeout(() => {
+      if (activeChat) {
+        document.getElementById('typingInd').classList.add('show');
+        document.getElementById('chStatus').textContent = 'typing...';
+        document.getElementById('chStatus').className = 'c-status typing';
+        const area = document.getElementById('messagesArea');
+        area.scrollTop = area.scrollHeight;
+      }
+    }, 1200);
+
+    setTimeout(() => {
+      if (!activeChat) return;
+      document.getElementById('typingInd').classList.remove('show');
+      if (activeChat.online) {
+        document.getElementById('chStatus').textContent = 'online';
+        document.getElementById('chStatus').className = 'c-status online';
+      }
+
+      const reply = replyPhrases[Math.floor(Math.random() * replyPhrases.length)];
+      const rTime = new Date().toLocaleTimeString('en-US', {hour:'numeric',minute:'2-digit',hour12:true});
+      activeChat.messages.push({type:'in',text:reply,time:rTime});
+      activeChat.lastMsg = reply;
+      activeChat.time = rTime;
+
+      activeChat.messages.forEach(m => { if (m.out && m.ticks === 'done') m.ticks = 'read'; });
+
+      renderMessages();
+      renderChatList();
+    }, 3000 + Math.random() * 2000);
+  }
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+function autoGrow(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+function checkSendBtn() {
+  const btn = document.getElementById('sendBtn');
+  const hasText = document.getElementById('msgInput').value.trim().length > 0;
+  btn.className = 'send-btn' + (hasText ? ' has-text' : '');
+  btn.innerHTML = hasText ? '<i class="fa-solid fa-paper-plane"></i>' : '<i class="fa-solid fa-microphone"></i>';
+}
+
+function initEmojis() {
+  const grid = document.getElementById('emojiGrid');
+  emojis.forEach(e => {
+    const s = document.createElement('span');
+    s.textContent = e;
+    s.onclick = () => insertEmoji(e);
+    grid.appendChild(s);
+  });
+}
+
+function insertEmoji(e) {
+  const input = document.getElementById('msgInput');
+  const start = input.selectionStart;
+  const end = input.selectionEnd;
+  input.value = input.value.substring(0,start) + e + input.value.substring(end);
+  input.selectionStart = input.selectionEnd = start + e.length;
+  input.focus();
+  checkSendBtn();
+}
+
+function toggleEmoji() {
+  document.getElementById('emojiPicker').classList.toggle('show');
+}
+
+function filterEmoji(q) {
+ 
+  const items = document.getElementById('emojiGrid').children;
+  for (let i = 0; i < items.length; i++) {
+    items[i].style.display = q.length > 0 ? '' : '';
+  }
+}
+
+
+function playVoice(btn) {
+  const icon = btn.querySelector('i');
+  if (icon.classList.contains('fa-play')) {
+    icon.classList.remove('fa-play');
+    icon.classList.add('fa-pause');
+    /* Animate bars */
+    const bars = btn.parentElement.querySelectorAll('.bar');
+    bars.forEach(b => {
+      b.style.background = 'var(--wa-green)';
+    });
+    let step = 0;
+    const interval = setInterval(() => {
+      bars.forEach(b => { b.style.height = (Math.random()*20+4)+'px'; });
+      step++;
+      if (step > 30) {
+        clearInterval(interval);
+        icon.classList.remove('fa-pause');
+        icon.classList.add('fa-play');
+        bars.forEach(b => { b.style.background = 'rgba(255,255,255,.3)'; });
+      }
+    }, 100);
+  }
+}
+
+function showCtx(e, idx) {
+  ctxTarget = idx;
+  const menu = document.getElementById('ctxMenu');
+  menu.classList.add('show');
+  let x = e.clientX, y = e.clientY;
+  if (x + 190 > window.innerWidth) x = window.innerWidth - 200;
+  if (y + 260 > window.innerHeight) y = window.innerHeight - 270;
+  menu.style.left = x + 'px';
+  menu.style.top = y + 'px';
+}
+
+function ctxAction(action) {
+  document.getElementById('ctxMenu').classList.remove('show');
+  if (!activeChat || ctxTarget === null) return;
+  const m = activeChat.messages[ctxTarget];
+  if (action === 'copy' && m.text) {
+    navigator.clipboard.writeText(m.text).then(() => showToast('Message copied'));
+  } else if (action === 'delete') {
+    activeChat.messages.splice(ctxTarget, 1);
+    renderMessages();
+    showToast('Message deleted');
+  } else if (action === 'star') {
+    showToast('Message starred');
+  } else if (action === 'reply') {
+    const input = document.getElementById('msgInput');
+    input.focus();
+    showToast('Reply to message');
+  } else if (action === 'forward') {
+    showToast('Select chat to forward');
+  } else if (action === 'react') {
+    showToast('Reaction added');
+  }
+  ctxTarget = null;
+}
+
+function openLightbox(src) {
+  document.getElementById('lbImg').src = src;
+  document.getElementById('lightbox').classList.add('show');
+}
+function closeLightbox() {
+  document.getElementById('lightbox').classList.remove('show');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function filterChats() {
+  renderChatList(document.getElementById('searchInput').value);
+}
+function toggleFilter() {
+  filterUnread = !filterUnread;
+  document.getElementById('filterBtn').classList.toggle('active', filterUnread);
+  renderChatList(document.getElementById('searchInput').value);
+}
+function switchTab(btn, tab) {
+  currentTab = tab;
+  document.querySelectorAll('.sb-tabs button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderChatList(document.getElementById('searchInput').value);
+}
+function updateUnreadTotal() {
+  const total = contacts.reduce((s,c) => s + c.unread, 0);
+  const el = document.getElementById('unreadTotal');
+  el.textContent = total;
+  el.style.display = total > 0 ? '' : 'none';
+}
+
+function goBack() {
+  document.getElementById('sidebar').classList.remove('hidden');
+  document.getElementById('chatPanel').classList.remove('active');
+}
+
+document.addEventListener('click', (e) => {
+  document.getElementById('ctxMenu').classList.remove('show');
+  if (!e.target.closest('#emojiPicker') && !e.target.closest('#emojiBtn')) {
+    document.getElementById('emojiPicker').classList.remove('show');
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    document.getElementById('ctxMenu').classList.remove('show');
+    document.getElementById('emojiPicker').classList.remove('show');
+    closeLightbox();
+  }
+});
+
+initEmojis();
+renderChatList();
+updateUnreadTotal();
+
+setTimeout(() => {
+  const c = contacts.find(x => x.id === 1);
+  if (c && (!activeChat || activeChat.id !== 1)) {
+    c.messages.push({type:'in',text:'Hello?? Koi hai?',time:'Just now'});
+    c.lastMsg = 'Hello?? Koi hai?';
+    c.time = 'Just now';
+    c.unread = (c.unread||0) + 1;
+    renderChatList();
+    updateUnreadTotal();
+  }
+}, 8000);
+</script>
+</body>
+</html>
